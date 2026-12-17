@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Bebidas geladas com entrega rápida.",
     start_url: "/",
     display: "standalone",
-    background_color: "#17212b",
-    theme_color: "#17212b",
+    background_color: "#1E2A3A",
+    theme_color: "#1E2A3A",
     icons: [
       {
         src: "/icons/icon-192.png",
