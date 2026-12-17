@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bike, CheckCircle2, Loader2, Lock, LogOut, MapPin, Package, RefreshCw, Snowflake } from "lucide-react";
 import { formatBRL } from "@/lib/format";
+import { useOrderAlerts } from "@/lib/order-alerts";
 import type { Order, OrderItem, OrderStatus } from "@/types/database";
 
 interface AdminOrder extends Order { order_items: OrderItem[]; }
@@ -33,18 +34,30 @@ export default function AdminPage() {
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  async function fetchOrders() {
-    setLoadingOrders(true);
+  useOrderAlerts(orders, authenticated === true);
+
+  async function fetchOrders(silent = false) {
+    if (!silent) setLoadingOrders(true);
     try {
       const res = await fetch("/api/admin/orders", { cache: "no-store" });
       if (res.status === 401) { setAuthenticated(false); return; }
       const data = await res.json();
       setAuthenticated(true);
       setOrders(data.orders ?? []);
-    } finally { setLoadingOrders(false); }
+    } finally { if (!silent) setLoadingOrders(false); }
   }
 
   useEffect(() => { fetchOrders(); }, []);
+
+  useEffect(() => {
+    if (authenticated !== true) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchOrders(true);
+      }
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [authenticated]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -69,7 +82,7 @@ export default function AdminPage() {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.ok) await fetchOrders();
+      if (res.ok) await fetchOrders(true);
     } finally { setUpdatingId(null); }
   }
 
@@ -104,7 +117,7 @@ export default function AdminPage() {
             <div><h1 className="text-base font-extrabold text-white">Pedidos — Bunker da Gelada</h1><p className="text-xs text-zinc-400">{orders.length} pedido(s) recentes</p></div>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={fetchOrders} disabled={loadingOrders} className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-200 hover:border-amber-500/40"><RefreshCw className={`h-3.5 w-3.5 ${loadingOrders ? "animate-spin" : ""}`} />Atualizar</button>
+            <button type="button" onClick={() => fetchOrders()} disabled={loadingOrders} className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-200 hover:border-amber-500/40"><RefreshCw className={`h-3.5 w-3.5 ${loadingOrders ? "animate-spin" : ""}`} />Atualizar</button>
             <Link href="/" className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-200 hover:border-zinc-600"><ArrowLeft className="h-3.5 w-3.5" />Vitrine</Link>
             <button type="button" onClick={handleLogout} className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20"><LogOut className="h-3.5 w-3.5" />Sair</button>
           </div>
