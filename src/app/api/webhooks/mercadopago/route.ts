@@ -137,13 +137,13 @@ export async function POST(request: Request) {
         })
         .eq("id", order.id);
 
+      
       try {
         await supabaseAdmin
           .from("order_realtime_signals")
           .insert({ order_id: order.id, event_type: "payment_approved" });
-      } catch {
-        // Ignora falha no sinal em tempo real para não quebrar o webhook
-      }
+      } catch {}
+
     } else if (
       (mpStatus === "cancelled" || mpStatus === "rejected" || mpStatus === "expired") &&
       order.payment_status === "pending"
