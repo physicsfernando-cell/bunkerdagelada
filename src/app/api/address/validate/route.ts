@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { z } from "zod";
 import { supabasePublic } from "@/lib/supabase/client";
 import { evaluateDeliveryCoverage } from "@/lib/geo";
@@ -6,8 +6,9 @@ import { sanitizeDigits } from "@/lib/format";
 import type { StoreSettings } from "@/types/database";
 
 const ValidateAddressSchema = z.object({
-  cep: z.string().min(8, "Informe um CEP válido com 8 dígitos."),
-  number: z.string().min(1, "Informe o número do endereço.").max(20),
+  cep: z.string().max(12).optional(),
+  street: z.string().max(150).optional(),
+  number: z.string().max(20).optional(),
   complement: z.string().max(80).optional(),
   gpsLat: z.number().min(-90).max(90).optional(),
   gpsLng: z.number().min(-180).max(180).optional(),
@@ -29,6 +30,28 @@ interface NominatimResult {
   display_name: string;
 }
 
+function normalizeStreetQuery(raw: string): string {
+  return raw
+    .replace(/^(Rua|Avenida|Av\.|R\.|Travessa|Tv\.|Alameda|Estrada|Rodovia)\s+/i, "")
+    .trim();
+}
+
+async function resolveCepFromStreetInCanoas(streetInput: string): Promise<ViaCepResponse | null> {
+  const normalized = normalizeStreetQuery(streetInput);
+  if (normalized.length < 3) return null;
+
+  const url = `https://viacep.com.br/ws/RS/Canoas/${encodeURIComponent(normalized)}/json/`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as ViaCepResponse[] | { erro?: boolean };
+  if (!Array.isArray(data) || data.length === 0) return null;
+
+  // Prefere o primeiro resultado com CEP válido
+  const match = data.find((item) => item && !item.erro && item.cep) ?? data[0];
+  return match?.cep ? match : null;
+}
+
 async function geocodeAddressInCanoas(params: {
   street: string;
   number: string;
@@ -45,9 +68,7 @@ async function geocodeAddressInCanoas(params: {
     "Accept-Language": "pt-BR,pt;q=0.9",
   };
 
-  const cleanStreet = params.street
-    .replace(/^(Rua|Avenida|Av\.|R\.|Travessa|Tv\.|Alameda)\s+/i, "")
-    .trim();
+  const cleanStreet = normalizeStreetQuery(params.street);
 
   const queries: Array<{
     url: string;
@@ -115,37 +136,75 @@ export async function POST(request: Request) {
       );
     }
 
-    const cepDigits = sanitizeDigits(parsed.data.cep);
-    if (cepDigits.length !== 8) {
+    const hasGps =
+      typeof parsed.data.gpsLat === "number" &&
+      typeof parsed.data.gpsLng === "number";
+
+    const trimmedNumber = (parsed.data.number ?? "").trim();
+    if (!trimmedNumber) {
       return NextResponse.json(
-        { error: "O CEP deve conter exatamente 8 números." },
+        {
+          error: hasGps
+            ? "Você ativou o GPS, mas precisa colocar o número da casa."
+            : "Informe o número da casa ou prédio.",
+        },
         { status: 400 }
       );
     }
 
-    const viaCepRes = await fetch(`https://viacep.com.br/ws/${cepDigits}/json/`, {
-      cache: "no-store",
-    });
+    const cepDigits = sanitizeDigits(parsed.data.cep ?? "");
+    const streetInput = (parsed.data.street ?? "").trim();
 
-    if (!viaCepRes.ok) {
+    let viaCepData: ViaCepResponse | null = null;
+
+    if (cepDigits.length === 8) {
+      const viaCepRes = await fetch(`https://viacep.com.br/ws/${cepDigits}/json/`, {
+        cache: "no-store",
+      });
+
+      if (!viaCepRes.ok) {
+        return NextResponse.json(
+          { error: "Não foi possível consultar o CEP agora. Tente novamente." },
+          { status: 502 }
+        );
+      }
+
+      const json = (await viaCepRes.json()) as ViaCepResponse;
+      if (json.erro || !json.localidade) {
+        return NextResponse.json(
+          { error: "CEP não encontrado. Verifique os números digitados." },
+          { status: 404 }
+        );
+      }
+      viaCepData = json;
+    } else if (streetInput.length >= 3) {
+      viaCepData = await resolveCepFromStreetInCanoas(streetInput);
+      if (!viaCepData && !hasGps) {
+        return NextResponse.json(
+          {
+            error:
+              "Não encontramos o CEP dessa rua em Canoas. Digite o CEP ou use o GPS com o número da casa.",
+          },
+          { status: 404 }
+        );
+      }
+    } else if (!hasGps) {
       return NextResponse.json(
-        { error: "Não foi possível consultar o CEP agora. Tente novamente." },
-        { status: 502 }
+        {
+          error: "Informe o CEP (8 dígitos) ou o nome da rua para localizar.",
+        },
+        { status: 400 }
       );
     }
 
-    const viaCepData = (await viaCepRes.json()) as ViaCepResponse;
-    if (viaCepData.erro || !viaCepData.localidade) {
-      return NextResponse.json(
-        { error: "CEP não encontrado. Verifique os números digitados." },
-        { status: 404 }
-      );
-    }
-
-    const street = viaCepData.logradouro?.trim() || "Logradouro não especificado";
-    const neighborhood = viaCepData.bairro?.trim() || "Centro";
-    const city = viaCepData.localidade.trim();
-    const uf = viaCepData.uf?.trim() || "RS";
+    const resolvedCepDigits = sanitizeDigits(viaCepData?.cep ?? cepDigits);
+    const street =
+      viaCepData?.logradouro?.trim() ||
+      streetInput ||
+      "Logradouro não especificado";
+    const neighborhood = viaCepData?.bairro?.trim() || "Niterói";
+    const city = viaCepData?.localidade?.trim() || "Canoas";
+    const uf = viaCepData?.uf?.trim() || "RS";
 
     const { data: settings, error: settingsError } = await supabasePublic
       .from("store_settings")
@@ -164,17 +223,14 @@ export async function POST(request: Request) {
     let lng: number;
     let geocodeSource: "gps" | "exact" | "street" | "neighborhood";
 
-    if (
-      typeof parsed.data.gpsLat === "number" &&
-      typeof parsed.data.gpsLng === "number"
-    ) {
-      lat = parsed.data.gpsLat;
-      lng = parsed.data.gpsLng;
+    if (hasGps) {
+      lat = parsed.data.gpsLat!;
+      lng = parsed.data.gpsLng!;
       geocodeSource = "gps";
     } else {
       const geocoded = await geocodeAddressInCanoas({
         street,
-        number: parsed.data.number.trim(),
+        number: trimmedNumber,
         neighborhood,
         city,
       });
@@ -183,7 +239,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Não conseguimos localizar este endereço no mapa. Tente ativar o botão 'Usar minha localização GPS atual'.",
+              "Não conseguimos localizar este endereço no mapa. Tente ativar o botão 'Usar GPS' com o número da casa.",
           },
           { status: 422 }
         );
@@ -203,9 +259,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       address: {
-        cep: cepDigits,
+        cep: resolvedCepDigits,
         street,
-        number: parsed.data.number.trim(),
+        number: trimmedNumber,
         complement: parsed.data.complement?.trim() || "",
         neighborhood,
         city,

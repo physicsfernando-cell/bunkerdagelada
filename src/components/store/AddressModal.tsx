@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, MapPin, Navigation, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, MapPin, Navigation, Search, X } from "lucide-react";
 import { formatBRL, formatCep, sanitizeDigits } from "@/lib/format";
 import type { ValidatedCustomerAddress } from "@/types/store-ui";
 
@@ -18,6 +18,7 @@ export function AddressModal({
   onClose,
   onConfirmAddress,
 }: AddressModalProps) {
+  const [streetQuery, setStreetQuery] = useState(initialAddress?.street ?? "");
   const [cep, setCep] = useState(initialAddress ? formatCep(initialAddress.cep) : "");
   const [number, setNumber] = useState(initialAddress?.number ?? "");
   const [complement, setComplement] = useState(initialAddress?.complement ?? "");
@@ -28,6 +29,7 @@ export function AddressModal({
       : null
   );
   const [locatingGps, setLocatingGps] = useState(false);
+  const [findingCep, setFindingCep] = useState(false);
   const [validating, setValidating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewResult, setPreviewResult] = useState<ValidatedCustomerAddress | null>(
@@ -56,11 +58,50 @@ export function AddressModal({
       () => {
         setLocatingGps(false);
         setErrorMsg(
-          "Não foi possível obter o GPS. Verifique a permissão de localização ou informe apenas CEP e número."
+          "Não foi possível obter o GPS. Verifique a permissão de localização ou informe a rua/CEP e o número da casa."
         );
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  }
+
+  async function handleLookupCepByStreet() {
+    const clean = streetQuery
+      .replace(/^(Rua|Avenida|Av\.|R\.|Travessa|Tv\.|Alameda|Estrada|Rodovia)\s+/i, "")
+      .trim();
+
+    if (clean.length < 3) {
+      setErrorMsg("Digite o nome da rua em Canoas para buscar o CEP.");
+      return;
+    }
+
+    setFindingCep(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(
+        `https://viacep.com.br/ws/RS/Canoas/${encodeURIComponent(clean)}/json/`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        setErrorMsg("Não foi possível consultar o CEP pela rua agora.");
+        return;
+      }
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0 || !data[0]?.cep) {
+        setErrorMsg("CEP não encontrado para essa rua em Canoas. Confira o nome ou digite o CEP.");
+        return;
+      }
+
+      const found = data[0];
+      setCep(formatCep(found.cep));
+      if (found.logradouro) {
+        setStreetQuery(found.logradouro);
+      }
+    } catch {
+      setErrorMsg("Erro ao buscar o CEP pela rua. Tente novamente.");
+    } finally {
+      setFindingCep(false);
+    }
   }
 
   async function handleValidate(e: React.FormEvent) {
@@ -68,13 +109,21 @@ export function AddressModal({
     setErrorMsg(null);
     setPreviewResult(null);
 
-    const cepDigits = sanitizeDigits(cep);
-    if (cepDigits.length !== 8) {
-      setErrorMsg("Informe um CEP completo com 8 dígitos (ex.: 92120-000).");
+    const trimmedNumber = number.trim();
+    if (!trimmedNumber) {
+      setErrorMsg(
+        gpsCoords
+          ? "Você ativou o GPS, mas precisa colocar o número da casa."
+          : "Informe o número da casa ou prédio."
+      );
       return;
     }
-    if (!number.trim()) {
-      setErrorMsg("Informe o número da casa ou prédio.");
+
+    const cepDigits = sanitizeDigits(cep);
+    const trimmedStreet = streetQuery.trim();
+
+    if (!gpsCoords && cepDigits.length !== 8 && trimmedStreet.length < 3) {
+      setErrorMsg("Informe o CEP (8 dígitos), o nome da rua ou use o GPS junto com o número da casa.");
       return;
     }
 
@@ -84,8 +133,9 @@ export function AddressModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cep: cepDigits,
-          number: number.trim(),
+          cep: cepDigits || undefined,
+          street: trimmedStreet || undefined,
+          number: trimmedNumber,
           complement: complement.trim(),
           gpsLat: gpsCoords?.lat,
           gpsLng: gpsCoords?.lng,
@@ -98,6 +148,13 @@ export function AddressModal({
         setErrorMsg(data.error || "Não foi possível validar este endereço.");
         setValidating(false);
         return;
+      }
+
+      if (data.address?.cep) {
+        setCep(formatCep(data.address.cep));
+      }
+      if (data.address?.street) {
+        setStreetQuery(data.address.street);
       }
 
       const validated: ValidatedCustomerAddress = {
@@ -153,10 +210,38 @@ export function AddressModal({
         </div>
 
         <form onSubmit={handleValidate} className="mt-4 space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-300">
+              Nome da rua (Canoas - RS) para achar o CEP
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={streetQuery}
+                onChange={(e) => setStreetQuery(e.target.value)}
+                placeholder="Ex: Rua Bruxelas"
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleLookupCepByStreet}
+                disabled={findingCep}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-xs font-bold text-amber-400 hover:border-amber-500/40 disabled:opacity-50"
+              >
+                {findingCep ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Search className="h-3.5 w-3.5" />
+                )}
+                Buscar CEP
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-5 gap-3">
             <div className="col-span-3">
               <label className="mb-1 block text-xs font-bold text-zinc-300">
-                CEP (Canoas - RS) *
+                CEP (Canoas - RS)
               </label>
               <input
                 type="text"
@@ -170,7 +255,7 @@ export function AddressModal({
 
             <div className="col-span-2">
               <label className="mb-1 block text-xs font-bold text-zinc-300">
-                Número *
+                Número da casa *
               </label>
               <input
                 type="text"
@@ -217,7 +302,7 @@ export function AddressModal({
               </p>
               <p className="text-[11px] text-zinc-400">
                 {gpsCoords
-                  ? `Lat ${gpsCoords.lat.toFixed(4)}, Lng ${gpsCoords.lng.toFixed(4)}`
+                  ? `Lat ${gpsCoords.lat.toFixed(4)}, Lng ${gpsCoords.lng.toFixed(4)} — informe o número da casa`
                   : "Opcional se você estiver no local da entrega"}
               </p>
             </div>
@@ -288,9 +373,9 @@ export function AddressModal({
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="mt-3.5 w-full rounded-xl bg-amber-500 py-3 text-xs font-black uppercase tracking-wider text-zinc-950 transition hover:bg-amber-400"
+              className="mt-3.5 w-full rounded-xl bg-emerald-500 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-950 transition hover:bg-emerald-400"
             >
-              Confirmar Endereço de Entrega
+              Confirmar Endereço
             </button>
           </div>
         )}
