@@ -30,15 +30,25 @@ export function playOrderAlertTone(kind: "new_order" | "pix_approved") {
   const ctx = new AudioCtx();
   const now = ctx.currentTime;
 
-  const beep = (startOffset: number, freq: number, duration: number) => {
+  const sirenSweep = (
+    startOffset: number,
+    fromFreq: number,
+    toFreq: number,
+    duration: number,
+    volume: number,
+    type: OscillatorType
+  ) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now + startOffset);
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(fromFreq, now + startOffset);
+    osc.frequency.linearRampToValueAtTime(toFreq, now + startOffset + duration);
 
     gain.gain.setValueAtTime(0.001, now + startOffset);
-    gain.gain.exponentialRampToValueAtTime(0.22, now + startOffset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+    gain.gain.linearRampToValueAtTime(volume, now + startOffset + 0.03);
+    gain.gain.setValueAtTime(volume, now + startOffset + duration - 0.04);
+    gain.gain.linearRampToValueAtTime(0.001, now + startOffset + duration);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -47,12 +57,19 @@ export function playOrderAlertTone(kind: "new_order" | "pix_approved") {
   };
 
   if (kind === "new_order") {
-    beep(0, 880, 0.14);
-    beep(0.18, 1174.66, 0.22);
+    // Sirene de novo pedido: 3 ciclos subindo e descendo
+    for (let i = 0; i < 3; i++) {
+      const base = i * 0.56;
+      sirenSweep(base, 650, 1250, 0.27, 0.55, "sawtooth");
+      sirenSweep(base + 0.27, 1250, 650, 0.27, 0.55, "sawtooth");
+    }
   } else {
-    beep(0, 659.25, 0.12);
-    beep(0.15, 880, 0.12);
-    beep(0.3, 1318.51, 0.24);
+    // Sirene de Pix aprovado: mais aguda, rápida e insistente (4 ciclos)
+    for (let i = 0; i < 4; i++) {
+      const base = i * 0.4;
+      sirenSweep(base, 880, 1650, 0.19, 0.65, "square");
+      sirenSweep(base + 0.19, 1650, 880, 0.19, 0.65, "square");
+    }
   }
 }
 
