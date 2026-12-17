@@ -53,6 +53,7 @@ export interface Product {
   description: string | null;
   category: ProductCategory;
   price_cents: number;
+  ifood_price_cents?: number | null;
   image_url: string | null;
   volume_label: string | null;
   stock_quantity: number;
@@ -121,3 +122,4 @@ export interface OrderRealtimeSignal {
   payment_status: PaymentStatus;
   updated_at: string;
 }
+
