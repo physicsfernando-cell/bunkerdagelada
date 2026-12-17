@@ -2,10 +2,10 @@
 
 // Categorias-isca onde mostramos o desconto em relação ao preço estimado do iFood.
 // Itens de gelo, conveniência e energéticos permanecem com margem cheia (sem âncora).
-const ANCHORED_CATEGORIES = new Set<Product["category"]>(["cervejas", "combos"]);
-
-// Desconto médio do app próprio vs. iFood (~13%, voltando do ticket R$ 63,25 p/ ~R$ 55,00)
-const DEFAULT_DIRECT_DISCOUNT_RATIO = 0.87;
+const CATEGORY_DISCOUNT_RATIO: Partial<Record<Product["category"], number>> = {
+  cervejas: 0.87, // ~13% mais barato que o iFood
+  combos: 0.90,   // ~10% mais barato que o iFood
+};
 
 export interface IfoodComparison {
   hasDiscount: boolean;
@@ -15,15 +15,15 @@ export interface IfoodComparison {
 }
 
 export function getIfoodComparison(product: Product): IfoodComparison {
-  const customIfoodPrice = (product as Product & { ifood_price_cents?: number | null })
-    .ifood_price_cents;
+  const customIfoodPrice = product.ifood_price_cents;
+  const categoryRatio = CATEGORY_DISCOUNT_RATIO[product.category];
 
   let ifoodPriceCents: number;
 
   if (typeof customIfoodPrice === "number" && customIfoodPrice > product.price_cents) {
     ifoodPriceCents = customIfoodPrice;
-  } else if (ANCHORED_CATEGORIES.has(product.category)) {
-    ifoodPriceCents = Math.round(product.price_cents / DEFAULT_DIRECT_DISCOUNT_RATIO);
+  } else if (typeof categoryRatio === "number" && categoryRatio > 0 && categoryRatio < 1) {
+    ifoodPriceCents = Math.round(product.price_cents / categoryRatio);
   } else {
     return {
       hasDiscount: false,
