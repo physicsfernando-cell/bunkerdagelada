@@ -27,11 +27,34 @@ export function StorefrontClient() {
 
   useEffect(() => {
     let active = true;
-    fetchStoreCatalog()
-      .then((data) => { if (!active) return; setSettings(data.settings); setProducts(data.products); setCatalogError(null); })
-      .catch((err: unknown) => { if (!active) return; setCatalogError(err instanceof Error ? err.message : "Erro ao carregar catálogo."); })
-      .finally(() => { if (active) setLoadingCatalog(false); });
-    return () => { active = false; };
+
+    async function loadCatalog(initial = false) {
+      try {
+        const data = await fetchStoreCatalog();
+        if (!active) return;
+        setSettings(data.settings);
+        setProducts(data.products);
+        setCatalogError(null);
+      } catch (err: unknown) {
+        if (!active || !initial) return;
+        setCatalogError(err instanceof Error ? err.message : "Erro ao carregar catálogo.");
+      } finally {
+        if (active && initial) setLoadingCatalog(false);
+      }
+    }
+
+    loadCatalog(true);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadCatalog(false);
+      }
+    }, 15000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const productMap = useMemo(() => {
@@ -110,6 +133,12 @@ export function StorefrontClient() {
       <CategoryTabs selectedCategory={selectedCategory} searchQuery={searchQuery} onSelectCategory={setSelectedCategory} onSearchChange={setSearchQuery} />
 
       <main className="mx-auto max-w-2xl px-4 pt-4">
+        {!settings.is_open && (
+          <div className="mb-4 rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+            <p className="font-extrabold text-red-300">Loja fechada no momento</p>
+            <p className="mt-0.5 text-[11px] text-red-200/80">Novos pedidos estão pausados. Você pode navegar pelo catálogo e voltar assim que reabrirmos.</p>
+          </div>
+        )}
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-zinc-400">{filteredProducts.length} {filteredProducts.length === 1 ? "produto disponível" : "produtos disponíveis"}</h2>
           {!settings.is_open && <span className="text-xs font-bold text-red-400">Loja temporariamente fechada</span>}
