@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, MapPin, Minus, Plus, ShoppingBag, Snowflake, Trash2, X } from "lucide-react";
 import { formatBRL } from "@/lib/format";
 import { getIfoodComparison } from "@/lib/pricing";
+import { getMinOrderCentsForDistance } from "@/lib/delivery-rules";
 import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
@@ -40,7 +41,10 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
   const subtotalCents = enrichedItems.reduce((sum, e) => sum + e.lineTotalCents, 0);
   const hasEligibleAddress = Boolean(validatedAddress?.coverage.eligible);
   const deliveryFeeCents = hasEligibleAddress ? validatedAddress?.coverage.feeCents ?? 0 : 0;
-  const remainingForMinOrderCents = Math.max(0, settings.min_order_cents - subtotalCents);
+  const effectiveMinOrderCents = hasEligibleAddress
+    ? getMinOrderCentsForDistance(validatedAddress?.coverage.distanceKm, settings.min_order_cents)
+    : settings.min_order_cents;
+  const remainingForMinOrderCents = Math.max(0, effectiveMinOrderCents - subtotalCents);
   const canProceed = settings.is_open && enrichedItems.length > 0 && remainingForMinOrderCents === 0 && hasEligibleAddress;
   const totalCents = subtotalCents + deliveryFeeCents;
   const totalSavingsCents = enrichedItems.reduce((sum, entry) => {
@@ -55,8 +59,11 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
       return;
     }
     if (enrichedItems.length === 0) { setCheckoutNotice("Sua sacola está vazia."); return; }
-    if (remainingForMinOrderCents > 0) { setCheckoutNotice(`Adicione mais ${formatBRL(remainingForMinOrderCents)} para o mínimo de ${formatBRL(settings.min_order_cents)}.`); return; }
     if (!hasEligibleAddress) { onClose(); onOpenAddressModal(); return; }
+    if (remainingForMinOrderCents > 0) {
+      setCheckoutNotice(`Para entrega nessa faixa de distância, adicione mais ${formatBRL(remainingForMinOrderCents)} (mínimo ${formatBRL(effectiveMinOrderCents)}).`);
+      return;
+    }
     onClose();
     onOpenCheckout();
   }
@@ -77,7 +84,7 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
           {remainingForMinOrderCents > 0 && enrichedItems.length > 0 && (
             <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
-              <p>Faltam <strong className="text-amber-400">{formatBRL(remainingForMinOrderCents)}</strong> para o pedido mínimo de {formatBRL(settings.min_order_cents)}.</p>
+              <p>Faltam <strong className="text-amber-400">{formatBRL(remainingForMinOrderCents)}</strong> para o pedido mínimo de <strong>{formatBRL(effectiveMinOrderCents)}</strong>{hasEligibleAddress ? " nessa distância" : ""}.</p>
             </div>
           )}
 
@@ -87,12 +94,12 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
               {hasEligibleAddress && validatedAddress ? (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">{validatedAddress.street}, {validatedAddress.number}</p>
-                  <p className="text-[11px] text-zinc-400">{validatedAddress.neighborhood} • {validatedAddress.coverage.etaMin}–{validatedAddress.coverage.etaMax} min</p>
+                  <p className="text-[11px] text-zinc-400">{validatedAddress.neighborhood} • {validatedAddress.coverage.etaMin}–{validatedAddress.coverage.etaMax} min • Mín. {formatBRL(effectiveMinOrderCents)}</p>
                 </div>
               ) : (
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-amber-400">Definir endereço de entrega</p>
-                  <p className="text-[11px] text-zinc-400">Necessário para calcular o frete em Canoas</p>
+                  <p className="text-[11px] text-zinc-400">Necessário para calcular frete e mínimo em Canoas</p>
                 </div>
               )}
             </div>
@@ -166,7 +173,7 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
               )}
             </div>
             <button type="button" onClick={handleProceedToPix} disabled={!settings.is_open} className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-black uppercase tracking-wider transition ${canProceed ? "bg-amber-500 text-zinc-950 hover:bg-amber-400 active:scale-[0.99]" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}`}>
-              <span>{!hasEligibleAddress ? "Calcular Frete para Continuar" : remainingForMinOrderCents > 0 ? `Faltam ${formatBRL(remainingForMinOrderCents)} (Mín. R$ 25,00)` : "Gerar Cobrança Pix"}</span>
+              <span>{!hasEligibleAddress ? "Calcular Frete para Continuar" : remainingForMinOrderCents > 0 ? `Faltam ${formatBRL(remainingForMinOrderCents)} (Mín. ${formatBRL(effectiveMinOrderCents)})` : "Gerar Cobrança Pix"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Lock, MapPin, QrCode, X } from "lucide-react";
 import { formatBRL, formatCpf, formatPhoneBR, sanitizeDigits } from "@/lib/format";
 import { getIfoodComparison } from "@/lib/pricing";
+import { getMinOrderCentsForDistance } from "@/lib/delivery-rules";
 import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
@@ -40,6 +41,11 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
     return cmp.hasDiscount ? sum + cmp.savingsCents * item.quantity : sum;
   }, 0);
   const deliveryFeeCents = validatedAddress.coverage.feeCents ?? 0;
+  const effectiveMinOrderCents = getMinOrderCentsForDistance(
+    validatedAddress.coverage.distanceKm,
+    settings.min_order_cents
+  );
+  const remainingForMinOrderCents = Math.max(0, effectiveMinOrderCents - subtotalCents);
   const totalCents = subtotalCents + deliveryFeeCents;
 
   async function handleCreateOrder(e: React.FormEvent) {
@@ -47,6 +53,10 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
     setErrorMsg(null);
     if (!isStoreOpen) {
       setErrorMsg("A loja fechou no momento. Não é possível gerar o Pix agora.");
+      return;
+    }
+    if (remainingForMinOrderCents > 0) {
+      setErrorMsg(`Pedido mínimo de ${formatBRL(effectiveMinOrderCents)} para essa distância. Faltam ${formatBRL(remainingForMinOrderCents)}.`);
       return;
     }
     if (!validatedAddress) return;
@@ -103,7 +113,7 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <div>
               <p className="font-bold text-white">{validatedAddress.street}, {validatedAddress.number}</p>
-              <p className="text-[11px] text-zinc-400">{validatedAddress.neighborhood}, {validatedAddress.city}/{validatedAddress.uf} • {validatedAddress.coverage.etaMin}–{validatedAddress.coverage.etaMax} min</p>
+              <p className="text-[11px] text-zinc-400">{validatedAddress.neighborhood}, {validatedAddress.city}/{validatedAddress.uf} • {validatedAddress.coverage.etaMin}–{validatedAddress.coverage.etaMax} min • Mín. {formatBRL(effectiveMinOrderCents)}</p>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-zinc-800/80 pt-2.5">
@@ -121,8 +131,8 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
           <div><label className="mb-1 block text-xs font-bold text-zinc-300">WhatsApp *</label><input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhoneBR(e.target.value))} placeholder="(51) 99999-9999" required disabled={!isStoreOpen} className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none disabled:opacity-50" /></div>
           <div><label className="mb-1 block text-xs font-bold text-zinc-300">CPF (opcional)</label><input type="text" inputMode="numeric" value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} placeholder="000.000.000-00" disabled={!isStoreOpen} className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none disabled:opacity-50" /></div>
           {errorMsg && <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" /><p>{errorMsg}</p></div>}
-          <button type="submit" disabled={submitting || !isStoreOpen} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3.5 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-70">
-            {!isStoreOpen ? "Loja fechada — Pix indisponível" : submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando Pix...</> : <><QrCode className="h-4 w-4" />Gerar Pix de {formatBRL(totalCents)}</>}
+          <button type="submit" disabled={submitting || !isStoreOpen || remainingForMinOrderCents > 0} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3.5 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-70">
+            {!isStoreOpen ? "Loja fechada — Pix indisponível" : remainingForMinOrderCents > 0 ? `Mínimo ${formatBRL(effectiveMinOrderCents)} nesta distância` : submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando Pix...</> : <><QrCode className="h-4 w-4" />Gerar Pix de {formatBRL(totalCents)}</>}
           </button>
           <p className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500"><Lock className="h-3 w-3 text-emerald-500" /><span>{settings.store_name}</span></p>
         </form>
