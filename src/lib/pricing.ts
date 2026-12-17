@@ -24,7 +24,6 @@ export function getIfoodComparison(product: Product): IfoodComparison {
   if (typeof customIfoodPrice === "number" && customIfoodPrice > product.price_cents) {
     ifoodPriceCents = customIfoodPrice;
   } else if (typeof categoryRatio === "number" && categoryRatio > 0 && categoryRatio < 1) {
-    // Arredonda para cima/baixo de forma consistente para refletir 13% e 10%
     ifoodPriceCents = Math.round(product.price_cents / categoryRatio);
   } else {
     return {
