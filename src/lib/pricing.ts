@@ -1,10 +1,11 @@
 ﻿import type { Product } from "@/types/database";
 
-// Categorias-isca onde mostramos o desconto em relação ao preço estimado do iFood.
-// Itens de gelo, conveniência e energéticos permanecem com margem cheia (sem âncora).
+// Razão de desconto direto vs. iFood por categoria:
+// - cervejas: 0.87 -> ~13% mais barato que o iFood
+// - combos:   0.90 -> ~10% mais barato que o iFood
 const CATEGORY_DISCOUNT_RATIO: Partial<Record<Product["category"], number>> = {
-  cervejas: 0.87, // ~13% mais barato que o iFood
-  combos: 0.90,   // ~10% mais barato que o iFood
+  cervejas: 0.87,
+  combos: 0.90,
 };
 
 export interface IfoodComparison {
@@ -23,6 +24,7 @@ export function getIfoodComparison(product: Product): IfoodComparison {
   if (typeof customIfoodPrice === "number" && customIfoodPrice > product.price_cents) {
     ifoodPriceCents = customIfoodPrice;
   } else if (typeof categoryRatio === "number" && categoryRatio > 0 && categoryRatio < 1) {
+    // Arredonda para cima/baixo de forma consistente para refletir 13% e 10%
     ifoodPriceCents = Math.round(product.price_cents / categoryRatio);
   } else {
     return {
@@ -37,7 +39,7 @@ export function getIfoodComparison(product: Product): IfoodComparison {
   const discountPercent = Math.round((savingsCents / ifoodPriceCents) * 100);
 
   return {
-    hasDiscount: savingsCents > 0 && discountPercent >= 5,
+    hasDiscount: savingsCents > 0,
     ifoodPriceCents,
     savingsCents,
     discountPercent,
