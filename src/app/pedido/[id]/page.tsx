@@ -92,6 +92,11 @@ function PedidoContent() {
 
     loadOrder();
 
+    // Fallback: consulta a cada 5s caso o sinal Realtime demore ou oscile
+    const poll = setInterval(() => {
+      loadOrder();
+    }, 5000);
+
     const channel = supabasePublic
       .channel(`order-track-${orderId}`)
       .on(
@@ -110,6 +115,7 @@ function PedidoContent() {
 
     return () => {
       active = false;
+      clearInterval(poll);
       supabasePublic.removeChannel(channel);
     };
   }, [orderId, trackingToken]);
@@ -157,6 +163,10 @@ function PedidoContent() {
     );
   }
 
+  const isPaid =
+    order.payment_status === "approved" ||
+    ["pago", "em_separacao", "saiu_para_entrega", "entregue"].includes(order.status);
+
   const statusMeta = STATUS_LABELS[order.status] ?? {
     title: order.status,
     subtitle: "Acompanhe o andamento do seu pedido.",
@@ -178,9 +188,15 @@ function PedidoContent() {
           </span>
         </div>
 
-        <section className="rounded-2xl border border-amber-500/30 bg-zinc-900 p-4">
+        <section
+          className={`rounded-2xl border p-4 transition-colors ${
+            isPaid
+              ? "border-emerald-500/40 bg-zinc-900"
+              : "border-amber-500/30 bg-zinc-900"
+          }`}
+        >
           <div className="flex items-start gap-3">
-            {order.payment_status === "approved" ? (
+            {isPaid ? (
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-400" />
             ) : (
               <Clock className="mt-0.5 h-6 w-6 shrink-0 text-amber-400" />
@@ -195,7 +211,20 @@ function PedidoContent() {
             </div>
           </div>
 
-          {order.payment_status !== "approved" && order.pix_qr_code && (
+          {isPaid && (
+            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
+              <div className="flex items-center gap-2 font-extrabold text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Pix recebido e confirmado!</span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-emerald-200/90">
+                Valor confirmado: <strong>{formatBRL(order.total_cents)}</strong>.
+                Não é necessário pagar novamente — estamos preparando seu pedido para entrega.
+              </p>
+            </div>
+          )}
+
+          {!isPaid && order.pix_qr_code && (
             <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950 p-3.5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400">
@@ -228,6 +257,10 @@ function PedidoContent() {
                   </>
                 )}
               </button>
+
+              <p className="mt-2 text-center text-[11px] text-zinc-400">
+                Assim que você pagar, esta tela confirma automaticamente.
+              </p>
             </div>
           )}
         </section>
