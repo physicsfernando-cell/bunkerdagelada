@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       });
       if (!validSig) {
         return NextResponse.json(
-          { error: "Assinatura do webhook inválida." },
+          { error: "Assinatura do webhook invï¿½lida." },
           { status: 401 }
         );
       }
