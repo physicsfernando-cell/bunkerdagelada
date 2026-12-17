@@ -1,4 +1,4 @@
-ï»¿import crypto from "crypto";
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Order } from "@/types/database";
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       });
       if (!validSig) {
         return NextResponse.json(
-          { error: "Assinatura do webhook invÃ¡lida." },
+          { error: "Assinatura do webhook inválida." },
           { status: 401 }
         );
       }
@@ -137,10 +137,13 @@ export async function POST(request: Request) {
         })
         .eq("id", order.id);
 
-      await supabaseAdmin
-        .from("order_realtime_signals")
-        .insert({ order_id: order.id, event_type: "payment_approved" })
-        .catch(() => null);
+      try {
+        await supabaseAdmin
+          .from("order_realtime_signals")
+          .insert({ order_id: order.id, event_type: "payment_approved" });
+      } catch {
+        // Ignora falha no sinal em tempo real para não quebrar o webhook
+      }
     } else if (
       (mpStatus === "cancelled" || mpStatus === "rejected" || mpStatus === "expired") &&
       order.payment_status === "pending"
