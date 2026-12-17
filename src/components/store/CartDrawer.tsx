@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, MapPin, Minus, Plus, ShoppingBag, Snowflake, Trash2, X } from "lucide-react";
 import { formatBRL } from "@/lib/format";
+import { getIfoodComparison } from "@/lib/pricing";
 import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
@@ -42,6 +43,10 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
   const remainingForMinOrderCents = Math.max(0, settings.min_order_cents - subtotalCents);
   const canProceed = settings.is_open && enrichedItems.length > 0 && remainingForMinOrderCents === 0 && hasEligibleAddress;
   const totalCents = subtotalCents + deliveryFeeCents;
+  const totalSavingsCents = enrichedItems.reduce((sum, entry) => {
+    const cmp = getIfoodComparison(entry.product);
+    return cmp.hasDiscount ? sum + cmp.savingsCents * entry.quantity : sum;
+  }, 0);
 
   function handleProceedToPix() {
     setCheckoutNotice(null);
@@ -155,3 +160,4 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
     </div>
   );
 }
+
