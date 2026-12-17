@@ -5,17 +5,17 @@ export type OrderAlertItem = {
   status: string;
 };
 
-const APPROVED_STATUSES = new Set([
+const APPROVED_STATUSES = [
   "approved",
   "paid",
   "pix_aprovado",
   "pix aprovado",
   "aprovado",
   "pago",
-]);
+];
 
 function isApprovedStatus(status: string) {
-  return APPROVED_STATUSES.has(status.trim().toLowerCase());
+  return APPROVED_STATUSES.includes(status.trim().toLowerCase());
 }
 
 export function playOrderAlertTone(kind: "new_order" | "pix_approved") {
@@ -61,7 +61,7 @@ export function useOrderAlerts(
   isAuthenticated: boolean
 ) {
   const isInitialLoadRef = useRef(true);
-  const prevOrdersRef = useRef>(new Map());
+  const prevOrdersRef = useRef(new Map());
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -70,7 +70,7 @@ export function useOrderAlerts(
       return;
     }
 
-    const nextMap = new Map<string, string>();
+    const nextMap = new Map();
     for (const order of orders) {
       nextMap.set(String(order.id), String(order.status ?? ""));
     }
@@ -91,7 +91,10 @@ export function useOrderAlerts(
 
       if (prevStatus === undefined) {
         hasNewOrder = true;
-      } else if (!isApprovedStatus(prevStatus) && isApprovedStatus(currentStatus)) {
+      } else if (
+        !isApprovedStatus(String(prevStatus)) &&
+        isApprovedStatus(currentStatus)
+      ) {
         hasNewlyApprovedPix = true;
       }
     }
