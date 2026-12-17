@@ -1,7 +1,7 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bike, CheckCircle2, Loader2, Lock, LogOut, MapPin, Package, RefreshCw, Snowflake } from "lucide-react";
+import { ArrowLeft, Bike, CheckCircle2, Loader2, Lock, LogOut, MapPin, Package, Power, RefreshCw, Snowflake } from "lucide-react";
 import { formatBRL } from "@/lib/format";
 import { useOrderAlerts } from "@/lib/order-alerts";
 import type { Order, OrderItem, OrderStatus } from "@/types/database";
@@ -33,8 +33,21 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [storeOpen, setStoreOpen] = useState<boolean | null>(null);
+  const [togglingStore, setTogglingStore] = useState(false);
 
   useOrderAlerts(orders, authenticated === true);
+
+  async function fetchStoreStatus() {
+    try {
+      const res = await fetch("/api/admin/store", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data.is_open === "boolean") {
+        setStoreOpen(data.is_open);
+      }
+    } catch {}
+  }
 
   async function fetchOrders(silent = false) {
     if (!silent) setLoadingOrders(true);
@@ -44,6 +57,9 @@ export default function AdminPage() {
       const data = await res.json();
       setAuthenticated(true);
       setOrders(data.orders ?? []);
+      if (storeOpen === null) {
+        await fetchStoreStatus();
+      }
     } finally { if (!silent) setLoadingOrders(false); }
   }
 
@@ -59,6 +75,25 @@ export default function AdminPage() {
     return () => clearInterval(interval);
   }, [authenticated]);
 
+  async function handleToggleStore() {
+    if (storeOpen === null || togglingStore) return;
+    setTogglingStore(true);
+    const nextState = !storeOpen;
+    try {
+      const res = await fetch("/api/admin/store", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_open: nextState }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStoreOpen(Boolean(data.is_open));
+      }
+    } finally {
+      setTogglingStore(false);
+    }
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthError(null);
@@ -67,12 +102,14 @@ export default function AdminPage() {
       body: JSON.stringify({ password }),
     });
     if (!res.ok) { const data = await res.json(); setAuthError(data.error || "Senha incorreta."); return; }
-    setPassword(""); fetchOrders();
+    setPassword("");
+    await fetchStoreStatus();
+    await fetchOrders();
   }
 
   async function handleLogout() {
     await fetch("/api/admin/auth", { method: "DELETE" });
-    setAuthenticated(false); setOrders([]);
+    setAuthenticated(false); setOrders([]); setStoreOpen(null);
   }
 
   async function updateOrder(orderId: string, payload: { status?: OrderStatus; payment_status?: string }) {
@@ -116,7 +153,24 @@ export default function AdminPage() {
             <Snowflake className="h-6 w-6 text-amber-400" />
             <div><h1 className="text-base font-extrabold text-white">Pedidos — Bunker da Gelada</h1><p className="text-xs text-zinc-400">{orders.length} pedido(s) recentes</p></div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleStore}
+              disabled={storeOpen === null || togglingStore}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition disabled:opacity-50 ${
+                storeOpen
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  : "border-red-500/40 bg-red-500/15 text-red-300 hover:bg-red-500/25"
+              }`}
+            >
+              {togglingStore ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Power className="h-3.5 w-3.5" />
+              )}
+              {storeOpen === null ? "Status..." : storeOpen ? "Loja Aberta" : "Loja Fechada"}
+            </button>
             <button type="button" onClick={() => fetchOrders()} disabled={loadingOrders} className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-200 hover:border-amber-500/40"><RefreshCw className={`h-3.5 w-3.5 ${loadingOrders ? "animate-spin" : ""}`} />Atualizar</button>
             <Link href="/" className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-200 hover:border-zinc-600"><ArrowLeft className="h-3.5 w-3.5" />Vitrine</Link>
             <button type="button" onClick={handleLogout} className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20"><LogOut className="h-3.5 w-3.5" />Sair</button>
