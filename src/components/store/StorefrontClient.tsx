@@ -122,7 +122,7 @@ export function StorefrontClient() {
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-5 w-5 shrink-0 text-amber-400" />
             <div>
-              <p className="text-xs font-extrabold text-white">Bebidas trincando de gelada em Canoas - RS</p>
+              <p className="text-xs font-extrabold text-white">Direto no app: de 10% a 13% mais barato que no iFood</p>
               <p className="text-[11px] text-zinc-300">Pedido mínimo de <strong className="text-amber-400">{formatBRL(settings.min_order_cents)}</strong> • Entrega rápida na região do Niterói</p>
             </div>
           </div>
@@ -170,3 +170,4 @@ export function StorefrontClient() {
     </div>
   );
 }
+
