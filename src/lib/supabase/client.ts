@@ -1,55 +1,66 @@
-﻿import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Product, StoreSettings } from "@/types/database";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+let cachedPublicClient: SupabaseClient | null = null;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    "Variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY são obrigatórias."
-  );
+function getSupabasePublic(): SupabaseClient {
+  if (cachedPublicClient) {
+    return cachedPublicClient;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY são obrigatórias."
+    );
+  }
+
+  cachedPublicClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  return cachedPublicClient;
 }
 
-export const supabasePublic = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
+export const supabasePublic: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop, receiver) {
+    const client = getSupabasePublic();
+    const value = Reflect.get(client, prop, receiver);
+    return typeof value === "function" ? value.bind(client) : value;
   },
 });
 
 export async function fetchStoreCatalog(): Promise<{
-  settings: StoreSettings;
+  settings: StoreSettings | null;
   products: Product[];
 }> {
-  const [settingsRes, productsRes] = await Promise.all([
-    supabasePublic
-      .from("store_settings")
-      .select("*")
-      .eq("id", 1)
-      .single<StoreSettings>(),
-    supabasePublic
-      .from("products")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true })
-      .returns<Product[]>(),
-  ]);
+  const { data: settings, error: settingsError } = await supabasePublic
+    .from("store_settings")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle<StoreSettings>();
 
-  if (settingsRes.error || !settingsRes.data) {
-    throw new Error(
-      `Erro ao carregar configurações da loja: ${settingsRes.error?.message ?? "sem dados"}`
-    );
+  if (settingsError) {
+    throw new Error(settingsError.message || "Erro ao carregar configurações da loja.");
   }
 
-  if (productsRes.error) {
-    throw new Error(
-      `Erro ao carregar catálogo de produtos: ${productsRes.error.message}`
-    );
+  const { data: products, error: productsError } = await supabasePublic
+    .from("products")
+    .select("*")
+    .order("name", { ascending: true })
+    .returns<Product[]>();
+
+  if (productsError) {
+    throw new Error(productsError.message || "Erro ao carregar produtos.");
   }
 
   return {
-    settings: settingsRes.data,
-    products: productsRes.data ?? [],
+    settings: settings ?? null,
+    products: products ?? [],
   };
 }
