@@ -2,7 +2,8 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { evaluateDeliveryCoverage } from "@/lib/geo";
-import { sanitizeDigits } from "@/lib/format";
+import { getMinOrderCentsForDistance } from "@/lib/delivery-rules";
+import { formatBRL, sanitizeDigits } from "@/lib/format";
 import type { Product, StoreSettings } from "@/types/database";
 
 const CreateOrderSchema = z.object({
@@ -139,12 +140,15 @@ export async function POST(request: Request) {
       });
     }
 
-    if (subtotalCents < settings.min_order_cents) {
+    const requiredMinOrderCents = getMinOrderCentsForDistance(
+      coverage.distanceKm,
+      settings.min_order_cents
+    );
+
+    if (subtotalCents < requiredMinOrderCents) {
       return NextResponse.json(
         {
-          error: `Pedido mínimo é de R$ ${(settings.min_order_cents / 100)
-            .toFixed(2)
-            .replace(".", ",")}.`,
+          error: `Pedido mínimo é de ${formatBRL(requiredMinOrderCents)} para essa faixa de distância.`,
         },
         { status: 400 }
       );
