@@ -2,6 +2,7 @@
 
 import { Minus, Plus, Snowflake } from "lucide-react";
 import { formatBRL } from "@/lib/format";
+import { getIfoodComparison } from "@/lib/pricing";
 import type { Product } from "@/types/database";
 
 interface ProductCardProps {
@@ -22,6 +23,7 @@ export function ProductCard({
   const outOfStock = product.stock_quantity <= 0;
   const reachedStockLimit = quantityInCart >= product.stock_quantity;
   const lowStock = product.stock_quantity > 0 && product.stock_quantity <= 5;
+  const comparison = getIfoodComparison(product);
 
   return (
     <article
@@ -39,6 +41,11 @@ export function ProductCard({
             {product.volume_label && (
               <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-300">
                 {product.volume_label}
+              </span>
+            )}
+            {comparison.hasDiscount && !outOfStock && (
+              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-extrabold text-emerald-400">
+                -{comparison.discountPercent}% vs iFood
               </span>
             )}
             {lowStock && (
@@ -64,7 +71,12 @@ export function ProductCard({
           )}
         </div>
 
-        <div className="mt-3 flex items-center justify-between">
+        <div className="mt-3 flex flex-col">
+          {comparison.hasDiscount && (
+            <p className="text-[11px] font-medium text-zinc-500 line-through">
+              {formatBRL(comparison.ifoodPriceCents)} no iFood
+            </p>
+          )}
           <p className="text-base font-black tracking-tight text-amber-400">
             {formatBRL(product.price_cents)}
           </p>
