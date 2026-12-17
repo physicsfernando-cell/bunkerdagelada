@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Lock, MapPin, QrCode, X } from "lucide-react";
 import { formatBRL, formatCpf, formatPhoneBR, sanitizeDigits } from "@/lib/format";
+import { getIfoodComparison } from "@/lib/pricing";
 import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
@@ -29,6 +30,12 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
   const subtotalCents = cart.reduce((sum, item) => {
     const prod = productMap.get(item.productId);
     return prod ? sum + prod.price_cents * item.quantity : sum;
+  }, 0);
+  const totalSavingsCents = cart.reduce((sum, item) => {
+    const prod = productMap.get(item.productId);
+    if (!prod) return sum;
+    const cmp = getIfoodComparison(prod);
+    return cmp.hasDiscount ? sum + cmp.savingsCents * item.quantity : sum;
   }, 0);
   const deliveryFeeCents = validatedAddress.coverage.feeCents ?? 0;
   const totalCents = subtotalCents + deliveryFeeCents;
@@ -91,6 +98,11 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
             <span className="text-zinc-400">Subtotal {formatBRL(subtotalCents)} + Frete {formatBRL(deliveryFeeCents)}</span>
             <span className="text-sm font-black text-amber-400">{formatBRL(totalCents)}</span>
           </div>
+          {totalSavingsCents > 0 && (
+            <div className="mt-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-300">
+              Você economizou {formatBRL(totalSavingsCents)} em relação ao iFood neste pedido!
+            </div>
+          )}
         </div>
         <form onSubmit={handleCreateOrder} className="mt-4 space-y-3">
           <div><label className="mb-1 block text-xs font-bold text-zinc-300">Seu nome *</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Fernando" required className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" /></div>
