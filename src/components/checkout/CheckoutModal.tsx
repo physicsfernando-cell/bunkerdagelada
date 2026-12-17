@@ -27,6 +27,8 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
 
   if (!isOpen || !validatedAddress?.coverage.eligible) return null;
 
+  const isStoreOpen = Boolean(settings.is_open);
+
   const subtotalCents = cart.reduce((sum, item) => {
     const prod = productMap.get(item.productId);
     return prod ? sum + prod.price_cents * item.quantity : sum;
@@ -43,6 +45,10 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
   async function handleCreateOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+    if (!isStoreOpen) {
+      setErrorMsg("A loja fechou no momento. Não é possível gerar o Pix agora.");
+      return;
+    }
     if (!validatedAddress) return;
     if (name.trim().length < 2) { setErrorMsg("Informe seu nome."); return; }
     const phoneDigits = sanitizeDigits(phone);
@@ -86,6 +92,12 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
           <div className="flex items-center gap-2"><QrCode className="h-5 w-5 text-amber-400" /><h2 className="text-base font-extrabold text-white">Finalizar com Pix</h2></div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"><X className="h-5 w-5" /></button>
         </div>
+        {!isStoreOpen && (
+          <div className="mt-3.5 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <p><strong>Loja fechada no momento.</strong> A geração de cobrança Pix foi bloqueada porque a loja encerrou o atendimento.</p>
+          </div>
+        )}
         <div className="mt-3.5 rounded-2xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs">
           <div className="flex items-start gap-2">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
@@ -105,12 +117,12 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
           )}
         </div>
         <form onSubmit={handleCreateOrder} className="mt-4 space-y-3">
-          <div><label className="mb-1 block text-xs font-bold text-zinc-300">Seu nome *</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Fernando" required className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" /></div>
-          <div><label className="mb-1 block text-xs font-bold text-zinc-300">WhatsApp *</label><input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhoneBR(e.target.value))} placeholder="(51) 99999-9999" required className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" /></div>
-          <div><label className="mb-1 block text-xs font-bold text-zinc-300">CPF (opcional)</label><input type="text" inputMode="numeric" value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} placeholder="000.000.000-00" className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" /></div>
+          <div><label className="mb-1 block text-xs font-bold text-zinc-300">Seu nome *</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Fernando" required disabled={!isStoreOpen} className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none disabled:opacity-50" /></div>
+          <div><label className="mb-1 block text-xs font-bold text-zinc-300">WhatsApp *</label><input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhoneBR(e.target.value))} placeholder="(51) 99999-9999" required disabled={!isStoreOpen} className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none disabled:opacity-50" /></div>
+          <div><label className="mb-1 block text-xs font-bold text-zinc-300">CPF (opcional)</label><input type="text" inputMode="numeric" value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} placeholder="000.000.000-00" disabled={!isStoreOpen} className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none disabled:opacity-50" /></div>
           {errorMsg && <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" /><p>{errorMsg}</p></div>}
-          <button type="submit" disabled={submitting} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3.5 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-400 disabled:opacity-50">
-            {submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando Pix...</> : <><QrCode className="h-4 w-4" />Gerar Pix de {formatBRL(totalCents)}</>}
+          <button type="submit" disabled={submitting || !isStoreOpen} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3.5 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-70">
+            {!isStoreOpen ? "Loja fechada — Pix indisponível" : submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando Pix...</> : <><QrCode className="h-4 w-4" />Gerar Pix de {formatBRL(totalCents)}</>}
           </button>
           <p className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500"><Lock className="h-3 w-3 text-emerald-500" /><span>{settings.store_name}</span></p>
         </form>

@@ -50,7 +50,10 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
 
   function handleProceedToPix() {
     setCheckoutNotice(null);
-    if (!settings.is_open) { setCheckoutNotice("A loja está fechada no momento."); return; }
+    if (!settings.is_open) {
+      setCheckoutNotice("A loja fechou no momento. Não é possível gerar cobrança Pix agora.");
+      return;
+    }
     if (enrichedItems.length === 0) { setCheckoutNotice("Sua sacola está vazia."); return; }
     if (remainingForMinOrderCents > 0) { setCheckoutNotice(`Adicione mais ${formatBRL(remainingForMinOrderCents)} para o mínimo de ${formatBRL(settings.min_order_cents)}.`); return; }
     if (!hasEligibleAddress) { onClose(); onOpenAddressModal(); return; }
@@ -140,6 +143,13 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
             </div>
           )}
 
+          {!settings.is_open && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-xs text-red-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
+              <p><strong>Loja fechada no momento.</strong> Você pode ajustar os itens, mas a geração do Pix está bloqueada até a reabertura.</p>
+            </div>
+          )}
+
           {checkoutNotice && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-medium text-amber-200">{checkoutNotice}</div>}
         </div>
 
@@ -149,7 +159,11 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
               <div className="flex justify-between text-zinc-400"><span>Subtotal dos itens</span><span className="font-semibold text-zinc-200">{formatBRL(subtotalCents)}</span></div>
               <div className="flex justify-between text-zinc-400"><span>Taxa de entrega</span><span className="font-semibold text-zinc-200">{hasEligibleAddress ? formatBRL(deliveryFeeCents) : "Calcule o endereço"}</span></div>
               <div className="flex justify-between border-t border-zinc-800 pt-2 text-sm font-black text-white"><span>Total a pagar</span><span className="text-amber-400">{hasEligibleAddress ? formatBRL(totalCents) : `${formatBRL(subtotalCents)} + frete`}</span></div>
-              {totalSavingsCents > 0 && (<div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-center text-xs font-bold text-emerald-300">Você está economizando {formatBRL(totalSavingsCents)} em relação ao iFood neste pedido!</div>)}
+              {totalSavingsCents > 0 && (
+                <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-center text-xs font-bold text-emerald-300">
+                  Você está economizando {formatBRL(totalSavingsCents)} em relação ao iFood neste pedido!
+                </div>
+              )}
             </div>
             <button type="button" onClick={handleProceedToPix} disabled={!settings.is_open} className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-black uppercase tracking-wider transition ${canProceed ? "bg-amber-500 text-zinc-950 hover:bg-amber-400 active:scale-[0.99]" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}`}>
               <span>{!hasEligibleAddress ? "Calcular Frete para Continuar" : remainingForMinOrderCents > 0 ? `Faltam ${formatBRL(remainingForMinOrderCents)} (Mín. R$ 25,00)` : "Gerar Cobrança Pix"}</span>
@@ -161,6 +175,3 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
     </div>
   );
 }
-
-
-
