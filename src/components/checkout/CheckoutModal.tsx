@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Lock, MapPin, QrCode, X } from "lucide-react";
@@ -9,6 +9,7 @@ import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
 interface CheckoutModalProps {
+  hasPushDiscount?: boolean;
   isOpen: boolean;
   settings: StoreSettings;
   productMap: Map<string, Product>;
@@ -18,7 +19,9 @@ interface CheckoutModalProps {
   onClearCart: () => void;
 }
 
-export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAddress, onClose, onClearCart }: CheckoutModalProps) {
+export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAddress, onClose, onClearCart,
+  hasPushDiscount = false
+}: CheckoutModalProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -68,10 +71,12 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
 
     setSubmitting(true);
     try {
+      const pushEndpoint = typeof window !== "undefined" ? localStorage.getItem("bunker_push_endpoint") : null;
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(pushEndpoint ? { pushEndpoint } : {}),
           customer: { name: name.trim(), phone: phoneDigits, cpf: cpfDigits || undefined },
           address: {
             cep: validatedAddress.cep, street: validatedAddress.street, number: validatedAddress.number,
@@ -120,7 +125,7 @@ export function CheckoutModal({ isOpen, settings, productMap, cart, validatedAdd
             <span className="text-zinc-400">Subtotal {formatBRL(subtotalCents)} + Frete {formatBRL(deliveryFeeCents)}</span>
             <span className="text-sm font-black text-amber-400">{formatBRL(totalCents)}</span>
           </div>
-          {totalSavingsCents > 0 && (
+          {hasPushDiscount && totalSavingsCents > 0 && (
             <div className="mt-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-300">
               Você economizou {formatBRL(totalSavingsCents)} em relação ao iFood neste pedido!
             </div>

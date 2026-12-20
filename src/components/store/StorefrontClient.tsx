@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useEffect, useMemo, useState } from "react";
 import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { Loader2, ShoppingBag, Snowflake, Sparkles } from "lucide-react";
@@ -25,6 +25,19 @@ export function StorefrontClient() {
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
+  useEffect(() => {
+    const syncPush = () => {
+      if (typeof window === "undefined") return;
+      const saved = localStorage.getItem("bunker_push_endpoint");
+      const granted = typeof Notification !== "undefined" && Notification.permission === "granted";
+      setPushEndpoint(granted && saved ? saved : null);
+    };
+    syncPush();
+    window.addEventListener("bunker:push-subscribed", syncPush);
+    return () => window.removeEventListener("bunker:push-subscribed", syncPush);
+  }, []);
+  const hasPushDiscount = Boolean(pushEndpoint);
 
   useEffect(() => {
     if (typeof window === "undefined" || products.length === 0) return;
@@ -151,7 +164,7 @@ export function StorefrontClient() {
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-5 w-5 shrink-0 text-amber-400" />
             <div>
-              <p className="text-xs font-extrabold text-white">Direto no app: de 10% a 13% mais barato que no iFood</p>
+              {hasPushDiscount ? (<p className="text-xs font-extrabold text-white">Direto no app: de 10% a 13% mais barato que no iFood</p>) : (<p className="text-xs font-extrabold text-amber-300">Ative as notificações para liberar até 13% off vs. iFood</p>)}
               <p className="text-[11px] text-zinc-300">Pedido mínimo de <strong className="text-amber-400">{formatBRL(settings.min_order_cents)}</strong> • Entrega rápida na região do Niterói</p>
             </div>
           </div>
@@ -178,7 +191,7 @@ export function StorefrontClient() {
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center"><p className="text-sm font-bold text-zinc-200">Nenhum produto encontrado</p></div>
         ) : (
           <div className="space-y-3">
-            {filteredProducts.map((product) => <ProductCard key={product.id} product={product} quantityInCart={getQty(product.id)} disabledStore={!settings.is_open} onAdd={handleAddProduct} onDecrement={handleDecrementProduct} />)}
+            {filteredProducts.map((product) => <ProductCard hasPushDiscount={hasPushDiscount} key={product.id} product={product} quantityInCart={getQty(product.id)} disabledStore={!settings.is_open} onAdd={handleAddProduct} onDecrement={handleDecrementProduct} />)}
           </div>
         )}
 </main>
@@ -196,8 +209,8 @@ export function StorefrontClient() {
       )}
 
       <AddressModal isOpen={addressModalOpen} initialAddress={validatedAddress} onClose={() => setAddressModalOpen(false)} onConfirmAddress={(addr) => setValidatedAddress(addr)} />
-      <CartDrawer isOpen={cartOpen} settings={settings} products={products} productMap={productMap} cart={cart} validatedAddress={validatedAddress} onClose={() => setCartOpen(false)} onAddProduct={handleAddProduct} onDecrementProduct={handleDecrementProduct} onRemoveProduct={handleRemoveProduct} onOpenAddressModal={() => setAddressModalOpen(true)} onOpenCheckout={() => setCheckoutOpen(true)} />
-      <CheckoutModal isOpen={checkoutOpen} settings={settings} productMap={productMap} cart={cart} validatedAddress={validatedAddress} onClose={() => setCheckoutOpen(false)} onClearCart={() => setCart([])} />
+      <CartDrawer hasPushDiscount={hasPushDiscount} isOpen={cartOpen} settings={settings} products={products} productMap={productMap} cart={cart} validatedAddress={validatedAddress} onClose={() => setCartOpen(false)} onAddProduct={handleAddProduct} onDecrementProduct={handleDecrementProduct} onRemoveProduct={handleRemoveProduct} onOpenAddressModal={() => setAddressModalOpen(true)} onOpenCheckout={() => setCheckoutOpen(true)} />
+      <CheckoutModal hasPushDiscount={hasPushDiscount} isOpen={checkoutOpen} settings={settings} productMap={productMap} cart={cart} validatedAddress={validatedAddress} onClose={() => setCheckoutOpen(false)} onClearCart={() => setCart([])} />
     </div>
   );
 }

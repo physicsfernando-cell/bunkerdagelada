@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Check, Loader2 } from "lucide-react";
@@ -110,6 +110,11 @@ export function PushOptInButton() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(subscription.toJSON()),
       });
+        const ep = subscription?.endpoint || "";
+        if (ep) {
+          localStorage.setItem("bunker_push_endpoint", ep);
+          window.dispatchEvent(new CustomEvent("bunker:push-subscribed", { detail: { endpoint: ep } }));
+        }
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);

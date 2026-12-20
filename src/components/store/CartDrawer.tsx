@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, MapPin, Minus, Plus, ShoppingBag, Snowflake, Trash2, X } from "lucide-react";
 import { formatBRL } from "@/lib/format";
@@ -8,6 +8,7 @@ import type { Product, StoreSettings } from "@/types/database";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
 
 interface CartDrawerProps {
+  hasPushDiscount?: boolean;
   isOpen: boolean;
   settings: StoreSettings;
   products: Product[];
@@ -22,7 +23,9 @@ interface CartDrawerProps {
   onOpenCheckout: () => void;
 }
 
-export function CartDrawer({ isOpen, settings, products, productMap, cart, validatedAddress, onClose, onAddProduct, onDecrementProduct, onRemoveProduct, onOpenAddressModal, onOpenCheckout }: CartDrawerProps) {
+export function CartDrawer({ isOpen, settings, products, productMap, cart, validatedAddress, onClose, onAddProduct, onDecrementProduct, onRemoveProduct, onOpenAddressModal, onOpenCheckout,
+  hasPushDiscount = false
+}: CartDrawerProps) {
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
 
   const enrichedItems = useMemo(() => cart.map((item) => {
@@ -166,7 +169,7 @@ export function CartDrawer({ isOpen, settings, products, productMap, cart, valid
               <div className="flex justify-between text-zinc-400"><span>Subtotal dos itens</span><span className="font-semibold text-zinc-200">{formatBRL(subtotalCents)}</span></div>
               <div className="flex justify-between text-zinc-400"><span>Taxa de entrega</span><span className="font-semibold text-zinc-200">{hasEligibleAddress ? formatBRL(deliveryFeeCents) : "Calcule o endereço"}</span></div>
               <div className="flex justify-between border-t border-zinc-800 pt-2 text-sm font-black text-white"><span>Total a pagar</span><span className="text-amber-400">{hasEligibleAddress ? formatBRL(totalCents) : `${formatBRL(subtotalCents)} + frete`}</span></div>
-              {totalSavingsCents > 0 && (
+              {hasPushDiscount && totalSavingsCents > 0 && (
                 <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-center text-xs font-bold text-emerald-300">
                   Você está economizando {formatBRL(totalSavingsCents)} em relação ao iFood neste pedido!
                 </div>

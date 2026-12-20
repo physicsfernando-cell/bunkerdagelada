@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { evaluateDeliveryCoverage } from "@/lib/geo";
@@ -155,7 +155,24 @@ export async function POST(request: Request) {
     }
 
     const deliveryFeeCents = coverage.feeCents;
-    const totalCents = subtotalCents + deliveryFeeCents;
+        const rawPushEndpoint =
+      typeof (rawBody as { pushEndpoint?: unknown } | null)?.pushEndpoint === "string"
+        ? ((rawBody as { pushEndpoint: string }).pushEndpoint).trim()
+        : "";
+    let verifiedPushDiscount = false;
+    if (rawPushEndpoint.length > 0) {
+      const { data: pushSub } = await supabaseAdmin
+        .from("push_subscriptions")
+        .select("endpoint")
+        .eq("endpoint", rawPushEndpoint)
+        .maybeSingle();
+      verifiedPushDiscount = Boolean(pushSub?.endpoint);
+    }
+    const pushDiscountCents = verifiedPushDiscount
+      ? Math.round(subtotalCents * 0.1)
+      : 0;
+    const discountedSubtotalCents = Math.max(0, subtotalCents - pushDiscountCents);
+    const totalCents = discountedSubtotalCents + deliveryFeeCents;
     const pixExpirationMinutes = settings.pix_expiration_minutes || 30;
     const pixExpiresAt = new Date(
       Date.now() + pixExpirationMinutes * 60 * 1000
