@@ -172,6 +172,11 @@ export default function AdminPage() {
             Marketing / Notificações
           </button>
         </div>
+        {activeTab === "marketing" && (
+          <div className="mb-6 max-w-2xl">
+            <PushBroadcastCard />
+          </div>
+        )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -228,15 +233,10 @@ export default function AdminPage() {
           </div>
         )}
       </div>
-
-      {activeTab === "marketing" && (
-        <div className="mx-auto mt-4 max-w-2xl">
-          <PushBroadcastCard />
-        </div>
-      )}
-    </main>
+</main>
   );
 }
+
 
 
 
