@@ -25,19 +25,63 @@ export function StorefrontClient() {
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
+    const [pushEndpoint, setPushEndpoint] = useState<string | null>(null);
+  const [pushGranted, setPushGranted] = useState<boolean>(false);
+
   useEffect(() => {
-    const syncPush = () => {
+    let cancelled = false;
+    const syncPush = async () => {
       if (typeof window === "undefined") return;
-      const saved = localStorage.getItem("bunker_push_endpoint");
       const granted = typeof Notification !== "undefined" && Notification.permission === "granted";
-      setPushEndpoint(granted && saved ? saved : null);
+      if (!cancelled) setPushGranted(granted);
+      const saved = localStorage.getItem("bunker_push_endpoint");
+      if (granted && saved) {
+        if (!cancelled) setPushEndpoint(saved);
+        return;
+      }
+      if (granted && "serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (sub?.endpoint) {
+            localStorage.setItem("bunker_push_endpoint", sub.endpoint);
+            if (!cancelled) setPushEndpoint(sub.endpoint);
+            return;
+          }
+        } catch {
+          // ignora falha transit?ria do SW
+        }
+      }
+      if (!cancelled) setPushEndpoint(null);
     };
+
     syncPush();
-    window.addEventListener("bunker:push-subscribed", syncPush);
-    return () => window.removeEventListener("bunker:push-subscribed", syncPush);
+    const onSub = (e: Event) => {
+      const detailEp = (e as CustomEvent<{ endpoint?: string | null }>).detail?.endpoint;
+      if (detailEp) {
+        localStorage.setItem("bunker_push_endpoint", detailEp);
+        setPushEndpoint(detailEp);
+        setPushGranted(true);
+      } else {
+        syncPush();
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") syncPush();
+    };
+
+    window.addEventListener("bunker:push-subscribed", onSub);
+    window.addEventListener("focus", syncPush);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("bunker:push-subscribed", onSub);
+      window.removeEventListener("focus", syncPush);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
-  const hasPushDiscount = Boolean(pushEndpoint);
+
+  const hasPushDiscount = Boolean(pushEndpoint) || pushGranted;
 
   useEffect(() => {
     if (typeof window === "undefined" || products.length === 0) return;

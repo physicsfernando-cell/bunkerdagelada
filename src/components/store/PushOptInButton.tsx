@@ -60,7 +60,11 @@ export function PushOptInButton() {
         const registration = await navigator.serviceWorker.ready;
         const existing = await registration.pushManager.getSubscription();
         if (active) {
-          setStatus(existing ? "subscribed" : "idle");
+          if (existing?.endpoint) {
+          localStorage.setItem("bunker_push_endpoint", existing.endpoint);
+          window.dispatchEvent(new CustomEvent("bunker:push-subscribed", { detail: { endpoint: existing.endpoint } }));
+        }
+        setStatus(existing ? "subscribed" : "idle");
         }
       } catch {
         if (active) setStatus("idle");
