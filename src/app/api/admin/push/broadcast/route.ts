@@ -1,7 +1,16 @@
 ﻿import { NextResponse } from "next/server";
+import { createRequire } from "node:module";
 import { z } from "zod";
-import webpush from "web-push";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const require = createRequire(import.meta.url);
+const webpush = require("web-push") as {
+  setVapidDetails: (subject: string, publicKey: string, privateKey: string) => void;
+  sendNotification: (
+    subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+    payload?: string
+  ) => Promise<unknown>;
+};
 
 const BroadcastSchema = z.object({
   title: z.string().min(2).max(80),

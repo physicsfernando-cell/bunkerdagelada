@@ -159,14 +159,14 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setActiveTab("orders")}
-            className={ounded-xl px-4 py-2 text-xs font-extrabold transition }
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition`}
           >
             Pedidos
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("marketing")}
-            className={ounded-xl px-4 py-2 text-xs font-extrabold transition }
+            className={`rounded-xl px-4 py-2 text-xs font-extrabold transition`}
           >
             Marketing / Notificações
           </button>
@@ -236,6 +236,7 @@ export default function AdminPage() {
     </main>
   );
 }
+
 
 
 
