@@ -1,3 +1,21 @@
+/* bunker-safe-fetch */
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/icons/")) {
+    event.respondWith(
+      caches.match(req).then((cached) =>
+        cached ||
+        fetch(req).catch(() =>
+          caches.match("/favicon.ico").then((fav) => fav || new Response("", { status: 404 }))
+        )
+      )
+    );
+  }
+});
+
 ﻿const CACHE_NAME = "bunker-da-gelada-v2";
 const STATIC_ASSETS = ["/", "/manifest.webmanifest"];
 
