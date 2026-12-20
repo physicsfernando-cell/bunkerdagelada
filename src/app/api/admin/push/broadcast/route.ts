@@ -12,6 +12,19 @@ const webpush = require("web-push") as {
   ) => Promise<unknown>;
 };
 
+function normalizeDestinationUrl(input?: string): string {
+  const value = (input ?? "").trim();
+  if (!value || value === "/") return "/";
+  if (value.startsWith("/") || value.startsWith("http://") || value.startsWith("https://")) {
+    return value;
+  }
+  const slug = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+  return `/?categoria=${encodeURIComponent(slug)}`;
+}
 const BroadcastSchema = z.object({
   title: z.string().min(2).max(80),
   body: z.string().min(2).max(200),
@@ -64,7 +77,7 @@ export async function POST(request: Request) {
     const payload = JSON.stringify({
       title: parsed.data.title,
       body: parsed.data.body,
-      url: parsed.data.url || "/",
+      url: normalizeDestinationUrl(parsed.data.url),
     });
 
     let sent = 0;
@@ -115,3 +128,4 @@ export async function POST(request: Request) {
     );
   }
 }
+

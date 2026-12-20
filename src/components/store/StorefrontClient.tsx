@@ -27,6 +27,33 @@ export function StorefrontClient() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   useEffect(() => {
+    if (typeof window === "undefined" || products.length === 0) return;
+
+    const rawParam = new URLSearchParams(window.location.search).get("categoria");
+    if (!rawParam) return;
+
+    const normalize = (str: string) =>
+      str
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .trim();
+
+    const target = normalize(rawParam);
+    if (target === "todas" || target === "todos") {
+      setSelectedCategory("todas");
+      return;
+    }
+
+    const availableCategories = Array.from(new Set(products.map((p) => p.category)));
+    const match = availableCategories.find((cat) => normalize(String(cat)) === target);
+    if (match) {
+      setSelectedCategory(match);
+    }
+  }, [products]);
+
+  useEffect(() => {
     let active = true;
 
     async function loadCatalog(initial = false) {
@@ -174,6 +201,7 @@ export function StorefrontClient() {
     </div>
   );
 }
+
 
 
 
