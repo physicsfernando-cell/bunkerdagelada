@@ -123,7 +123,8 @@ export default function AdminPage() {
     } finally { setUpdatingId(null); }
   }
 
-  if (authenticated === null) return <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-200"><Loader2 className="h-7 w-7 animate-spin text-amber-400" /></main>;
+  if (authenticated === null) return <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-200"><Loader2 className="h-7 w-7 animate-spin text-amber-400" />  <PushBroadcastCard />
+</main>;
 
   if (!authenticated) {
     return (
@@ -141,7 +142,8 @@ export default function AdminPage() {
           <button type="submit" className="mt-4 w-full rounded-xl bg-amber-500 py-3 text-xs font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-400">Entrar</button>
           <p className="mt-3 text-center text-[11px] text-zinc-500">Padrão local: <strong className="text-zinc-300">bunker123</strong></p>
         </form>
-      </main>
+        <PushBroadcastCard />
+</main>
     );
   }
 
@@ -209,6 +211,8 @@ export default function AdminPage() {
           </div>
         )}
       </div>
-    </main>
+      <PushBroadcastCard />
+</main>
   );
 }
+
