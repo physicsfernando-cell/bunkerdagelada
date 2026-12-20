@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { BellRing, CheckCircle2, Loader2, Send, AlertCircle } from "lucide-react";
+import { AlertCircle, BellRing, CheckCircle2, Loader2, Send } from "lucide-react";
 
 export function PushBroadcastCard() {
   const [title, setTitle] = useState("Promoção no Bunker da Gelada");
@@ -61,9 +61,9 @@ export function PushBroadcastCard() {
       <div className="flex items-center gap-2 border-b border-zinc-800 pb-3">
         <BellRing className="h-5 w-5 text-amber-400" />
         <div>
-          <h2 className="text-sm font-extrabold text-white">Notificações Promocionais (Push)</h2>
+          <h2 className="text-sm font-extrabold text-white">Enviar Notificação Promocional</h2>
           <p className="text-[11px] text-zinc-400">
-            Envia alerta para clientes com o app/PWA instalado que ativaram notificações.
+            Dispara push para clientes com o PWA instalado que ativaram alertas.
           </p>
         </div>
       </div>
@@ -77,7 +77,6 @@ export function PushBroadcastCard() {
             onChange={(e) => setTitle(e.target.value)}
             maxLength={80}
             required
-            placeholder="Ex.: Heineken trincando com 13% OFF"
             className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
           />
         </div>
@@ -90,13 +89,13 @@ export function PushBroadcastCard() {
             maxLength={200}
             rows={3}
             required
-            placeholder="Ex.: Peça direto no app e economize em relação ao iFood. Entrega rápida em Canoas!"
+            placeholder="Ex.: Cervejas até 13% mais baratas que no iFood hoje em Canoas."
             className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block font-bold text-zinc-300">Link ao tocar na notificação</label>
+          <label className="mb-1 block font-bold text-zinc-300">Link de destino</label>
           <input
             type="text"
             value={url}
@@ -118,8 +117,8 @@ export function PushBroadcastCard() {
           <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-200">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <p>
-              Disparo concluído: <strong>{result.sent}</strong> enviados,{" "}
-              <strong>{result.failed}</strong> falhas ({result.removed} assinaturas expiradas removidas).
+              Enviado para <strong>{result.sent}</strong> aparelho(s) • <strong>{result.failed}</strong> falha(s) •{" "}
+              <strong>{result.removed}</strong> expirado(s) removido(s).
             </p>
           </div>
         )}
@@ -137,7 +136,7 @@ export function PushBroadcastCard() {
           ) : (
             <>
               <Send className="h-4 w-4" />
-              Disparar promoção agora
+              Enviar notificação
             </>
           )}
         </button>
