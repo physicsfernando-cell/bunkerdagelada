@@ -28,6 +28,7 @@ const STATUS_TEXT: Record<OrderStatus, string> = {
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [activeTab, setActiveTab] = useState<"orders" | "marketing">("orders");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -154,6 +155,22 @@ export default function AdminPage() {
             <Snowflake className="h-6 w-6 text-amber-400" />
             <div><h1 className="text-base font-extrabold text-white">Pedidos — Bunker da Gelada</h1><p className="text-xs text-zinc-400">{orders.length} pedido(s) recentes</p></div>
           </div>
+        <div className="mb-5 flex gap-2 border-b border-zinc-800 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("orders")}
+            className={ounded-xl px-4 py-2 text-xs font-extrabold transition }
+          >
+            Pedidos
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("marketing")}
+            className={ounded-xl px-4 py-2 text-xs font-extrabold transition }
+          >
+            Marketing / Notificações
+          </button>
+        </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -211,11 +228,14 @@ export default function AdminPage() {
         )}
       </div>
 
-      <div className="mx-auto mt-6 max-w-5xl px-4 pb-8">
-        <PushBroadcastCard />
-      </div>
+      {activeTab === "marketing" && (
+        <div className="mx-auto mt-4 max-w-2xl">
+          <PushBroadcastCard />
+        </div>
+      )}
     </main>
   );
 }
+
 
 
