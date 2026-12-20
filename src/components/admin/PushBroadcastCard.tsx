@@ -1,15 +1,36 @@
 ﻿"use client";
 
-import { useState } from "react";
-import { AlertCircle, BellRing, CheckCircle2, Loader2, Send } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, BellRing, CheckCircle2, Loader2, RefreshCw, Send, Smartphone } from "lucide-react";
 
 export function PushBroadcastCard() {
   const [title, setTitle] = useState("Promoção no Bunker da Gelada");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
+  const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
+  const [loadingCount, setLoadingCount] = useState(true);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number; removed: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadSubscriberCount = useCallback(async () => {
+    setLoadingCount(true);
+    try {
+      const res = await fetch("/api/admin/push/subscribers", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && typeof data.count === "number") {
+        setSubscriberCount(data.count);
+      }
+    } catch {
+      // mantém o último valor conhecido se a rede falhar
+    } finally {
+      setLoadingCount(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSubscriberCount();
+  }, [loadSubscriberCount]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +70,7 @@ export function PushBroadcastCard() {
         removed: data.removed ?? 0,
       });
       setBody("");
+      await loadSubscriberCount();
     } catch {
       setErrorMsg("Erro de rede ao conectar com o servidor.");
     } finally {
@@ -58,13 +80,31 @@ export function PushBroadcastCard() {
 
   return (
     <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-zinc-100">
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-3">
-        <BellRing className="h-5 w-5 text-amber-400" />
-        <div>
-          <h2 className="text-sm font-extrabold text-white">Enviar Notificação Promocional</h2>
-          <p className="text-[11px] text-zinc-400">
-            Dispara push para clientes com o PWA instalado que ativaram alertas.
-          </p>
+      <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+        <div className="flex items-center gap-2">
+          <BellRing className="h-5 w-5 shrink-0 text-amber-400" />
+          <div>
+            <h2 className="text-sm font-extrabold text-white">Enviar Notificação Promocional</h2>
+            <p className="text-[11px] text-zinc-400">
+              Dispara push para clientes com o PWA instalado que ativaram alertas.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] font-bold text-zinc-200">
+            <Smartphone className="h-3.5 w-3.5 text-amber-400" />
+            {loadingCount ? "..." : `${subscriberCount ?? 0} aparelho(s)`}
+          </span>
+          <button
+            type="button"
+            onClick={loadSubscriberCount}
+            disabled={loadingCount || sending}
+            title="Atualizar contagem"
+            className="rounded-lg border border-zinc-700 bg-zinc-950 p-1.5 text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingCount ? "animate-spin" : ""}`} />
+          </button>
         </div>
       </div>
 
