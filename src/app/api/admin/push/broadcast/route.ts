@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createRequire } from "node:module";
 import { z } from "zod";
@@ -45,8 +46,16 @@ type SubscriptionRow = {
   auth: string;
 };
 
+
+async function isAdminAuthenticated(): Promise<boolean> {
+  const cookieStore = await cookies();
+  return cookieStore.get("bunker_admin_session")?.value === "authenticated";
+}
 export async function POST(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    }
     const rawBody = await req.json().catch(() => null);
     const parsed = BroadcastSchema.safeParse(rawBody);
     if (!parsed.success) {
