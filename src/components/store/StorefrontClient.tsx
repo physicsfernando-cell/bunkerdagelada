@@ -107,7 +107,8 @@ export function StorefrontClient() {
   }
 
   if (catalogError || !settings) {
-    return <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100"><div className="max-w-md rounded-2xl border border-red-500/30 bg-zinc-900 p-6 text-center"><h1 className="text-lg font-extrabold text-white">Bunker da Gelada</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">{catalogError ?? "Não foi possível carregar as configurações."}</p></div></main>;
+    return <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100"><div className="max-w-md rounded-2xl border border-red-500/30 bg-zinc-900 p-6 text-center"><h1 className="text-lg font-extrabold text-white">Bunker da Gelada</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">{catalogError ?? "Não foi possível carregar as configurações."}</p></div>  <div className="mx-auto max-w-6xl px-4 pb-6"><PushOptInButton /></div>
+</main>;
   }
 
   const deliveryFeeCents = validatedAddress?.coverage.eligible ? validatedAddress.coverage.feeCents ?? 0 : 0;
@@ -150,7 +151,8 @@ export function StorefrontClient() {
             {filteredProducts.map((product) => <ProductCard key={product.id} product={product} quantityInCart={getQty(product.id)} disabledStore={!settings.is_open} onAdd={handleAddProduct} onDecrement={handleDecrementProduct} />)}
           </div>
         )}
-      </main>
+        <div className="mx-auto max-w-6xl px-4 pb-6"><PushOptInButton /></div>
+</main>
 
       {totalItemsCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-amber-500/30 bg-zinc-950/95 px-4 py-3 backdrop-blur-lg">
@@ -170,4 +172,5 @@ export function StorefrontClient() {
     </div>
   );
 }
+
 
