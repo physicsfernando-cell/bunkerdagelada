@@ -5,6 +5,7 @@ import { ArrowLeft, Bike, CheckCircle2, Loader2, Lock, LogOut, MapPin, Package, 
 import { formatBRL } from "@/lib/format";
 import { useOrderAlerts } from "@/lib/order-alerts";
 import type { Order, OrderItem, OrderStatus } from "@/types/database";
+import { PushBroadcastCard } from "@/components/admin/PushBroadcastCard";
 
 interface AdminOrder extends Order { order_items: OrderItem[]; }
 
@@ -236,6 +237,7 @@ export default function AdminPage() {
     </main>
   );
 }
+
 
 
 

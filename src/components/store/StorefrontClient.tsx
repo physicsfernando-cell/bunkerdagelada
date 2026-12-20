@@ -1,16 +1,28 @@
 ﻿"use client";
 import { useEffect, useMemo, useState } from "react";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { Loader2, ShoppingBag, Snowflake, Sparkles } from "lucide-react";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { StoreHeader } from "@/components/store/StoreHeader";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { CategoryTabs } from "@/components/store/CategoryTabs";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { ProductCard } from "@/components/store/ProductCard";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { AddressModal } from "@/components/store/AddressModal";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { CartDrawer } from "@/components/store/CartDrawer";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { CheckoutModal } from "@/components/checkout/CheckoutModal";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { fetchStoreCatalog } from "@/lib/supabase/client";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import { formatBRL } from "@/lib/format";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import type { Product, ProductCategory, StoreSettings } from "@/types/database";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 import type { CartItem, ValidatedCustomerAddress } from "@/types/store-ui";
+import { PushOptInButton } from "@/components/store/PushOptInButton";
 
 export function StorefrontClient() {
   const [settings, setSettings] = useState<StoreSettings | null>(null);
@@ -172,5 +184,6 @@ export function StorefrontClient() {
     </div>
   );
 }
+
 
 
