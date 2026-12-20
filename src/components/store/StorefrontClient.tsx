@@ -108,7 +108,7 @@ export function StorefrontClient() {
   }
 
   if (catalogError || !settings) {
-    return <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100"><div className="max-w-md rounded-2xl border border-red-500/30 bg-zinc-900 p-6 text-center"><h1 className="text-lg font-extrabold text-white">Bunker da Gelada</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">{catalogError ?? "Não foi possível carregar as configurações."}</p></div>  <div className="mx-auto max-w-6xl px-4 pb-6"><PushOptInButton /></div>
+    return <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100"><div className="max-w-md rounded-2xl border border-red-500/30 bg-zinc-900 p-6 text-center"><h1 className="text-lg font-extrabold text-white">Bunker da Gelada</h1><p className="mt-2 text-xs leading-relaxed text-zinc-400">{catalogError ?? "Não foi possível carregar as configurações."}</p></div>
 </main>;
   }
 
@@ -135,6 +135,8 @@ export function StorefrontClient() {
       <CategoryTabs selectedCategory={selectedCategory} searchQuery={searchQuery} onSelectCategory={setSelectedCategory} onSearchChange={setSearchQuery} />
 
       <main className="mx-auto max-w-2xl px-4 pt-4">
+      <div className="mx-auto max-w-6xl px-4 pt-3"><PushOptInButton /></div>
+
         {!settings.is_open && (
           <div className="mb-4 rounded-2xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs text-red-200">
             <p className="font-extrabold text-red-300">Loja fechada no momento</p>
@@ -152,7 +154,6 @@ export function StorefrontClient() {
             {filteredProducts.map((product) => <ProductCard key={product.id} product={product} quantityInCart={getQty(product.id)} disabledStore={!settings.is_open} onAdd={handleAddProduct} onDecrement={handleDecrementProduct} />)}
           </div>
         )}
-        <div className="mx-auto max-w-6xl px-4 pb-6"><PushOptInButton /></div>
 </main>
 
       {totalItemsCount > 0 && (
@@ -173,6 +174,7 @@ export function StorefrontClient() {
     </div>
   );
 }
+
 
 
 
